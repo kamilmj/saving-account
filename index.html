@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prywatny ranking kont oszczędnościowych</title>
+  <meta name="description" content="Prywatna, lokalna porównywarka kont oszczędnościowych (statyczna strona, bez trackingu)." />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-50 text-slate-900">
+  <header class="max-w-6xl mx-auto px-4 py-8">
+    <div class="flex items-start justify-between gap-4 flex-wrap">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Konta oszczędnościowe</h1>
+        <p class="text-slate-600 mt-2 max-w-2xl">
+          Strona służy oszacowaniu potencjalnych zysków na różnych kontach oszczędnościowych. Wpisz kwotę inwestycji i liczbę dni, przez którą zamierzasz trzymać środki na koncie i zobacz swój potencjalny zysk.
+          Zysk ma charakter poglądowy, ponieważ oprocentowanie na kontach oszczędnościowych może się zmieniać. <code class="px-1 py-0.5 bg-slate-100 rounded"> </code>
+        </p>
+      </div>
+
+      <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-4 w-full sm:w-auto">
+        <div class="text-sm text-slate-600">Kwota inwestycji</div>
+        <div class="mt-2 flex items-center gap-2">
+           <input id="amountInput" type="number" min="0" step="100"
+                  class="w-full sm:w-52 rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+                  value="50000">
+           <span class="text-slate-500">PLN</span>
+        </div>
+
+        <div class="mt-3">
+         <div class="text-sm text-slate-600">Liczba dni trzymania środków na koncie</div>
+         <div class="mt-2 flex items-center gap-2">
+            <input id="daysInput" type="number" min="1" step="1"
+                    class="w-full sm:w-52 rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+                    value="365">
+             <span class="text-slate-500">dni</span>
+         </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pb-12">
+    <section class="rounded-2xl bg-white shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 items-end">
+          <!-- Szukaj -->
+          <div class="w-full">
+            <label class="text-sm text-slate-600">Szukaj</label>
+            <input id="searchInput" type="text" placeholder="np. VeloBank, mKonto…"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-300">
+          </div>
+
+          <!-- Sortuj -->
+          <div class="w-full">
+            <label class="text-sm text-slate-600">Sortuj</label>
+            <select id="sortSelect"
+                    class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-300">
+              <option value="interest_desc">Zysk (dla kwoty) ↓</option>
+              <option value="rate_desc">Oprocentowanie ↓</option>
+            </select>
+          </div>
+
+          <!-- Filtry -->
+          <div class="w-full">
+            <label class="text-sm text-slate-600">Filtry</label>
+            <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+              <label class="flex items-start gap-2 text-sm leading-snug">
+                <input id="filterNewClient" type="checkbox" class="mt-0.5 rounded border-slate-300">
+                <span>Nie dla nowych klientów</span>
+              </label>
+
+              <label class="flex items-start gap-2 text-sm leading-snug">
+                <input id="filterNewFunds" type="checkbox" class="mt-0.5 rounded border-slate-300">
+                <span>Nie wymaga nowych środków</span>
+              </label>
+
+              <label class="flex items-start gap-2 text-sm leading-snug sm:col-span-2">
+                <input id="filterNeedsROR" type="checkbox" class="mt-0.5 rounded border-slate-300">
+                <span>Nie wymaga transakcji</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+      <div class="mt-4 flex items-center justify-between flex-wrap gap-2">
+        <div id="meta" class="text-sm text-slate-600"></div>
+        <button id="resetBtn"
+                class="text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100">
+          Reset filtrów
+        </button>
+      </div>
+    </section>
+
+    <section class="mt-6">
+      <div id="grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <footer class="mt-10 text-xs text-slate-500">
+      <p>
+        Źródła: twoja stara i twój stary.
+      </p>
+    </footer>
+  </main>
+
+  <template id="cardTpl">
+    <article class="rounded-2xl bg-white shadow-sm border border-slate-200 p-5 flex flex-col gap-3">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-semibold text-lg leading-snug" data-name></h3>
+          <p class="text-sm text-slate-600" data-bank></p>
+        </div>
+        <div class="text-right">
+          <div class="text-2xl font-semibold" data-rate></div>
+          <div class="text-xs text-slate-500">oprocentowanie (p.a.)</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+          <div class="text-xs text-slate-500">Okres promocji</div>
+          <div class="font-semibold" data-period></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2" data-badges></div>
+
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+        <div class="text-xs text-slate-500">Szacowany zysk netto dla Twojej kwoty</div>
+        <div class="text-lg font-semibold" data-interest></div>
+        <div class="text-xs text-slate-500" data-interestNote></div>
+      </div>
+
+      <div class="text-sm text-slate-700" data-notes></div>
+
+      <div class="mt-auto pt-2 flex items-center justify-between">
+        <a data-link class="text-sm font-medium text-slate-900 underline underline-offset-4 hover:text-slate-700" target="_blank" rel="noreferrer">
+          Szczegóły
+        </a>
+        <span class="text-xs text-slate-500" data-updated></span>
+      </div>
+    </article>
+  </template>
+
+  
+  <script>
+    // Formatery
+    const fmtPLN = (n) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(n);
+    const fmtInt = (n) => new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 }).format(n);
+    const fmtPct = (n) => `${Number(n).toFixed(2).replace('.', ',')}%`;
+    const BELKA_TAX_RATE = 0.19;
+
+    // --- Daty / promo ---
+    function parseISODateMaybe(s) {
+      if (!s) return null;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        const d = new Date(s + "T00:00:00");
+        return isNaN(d.getTime()) ? null : d;
+      }
+      const m = String(s).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+      if (m) {
+        const dd = Number(m[1]), mm = Number(m[2]), yyyy = Number(m[3]);
+        const d = new Date(yyyy, mm - 1, dd);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      return null;
+    }
+
+    function daysBetweenCeil(fromDate, toDate) {
+      const ms = toDate.getTime() - fromDate.getTime();
+      return Math.ceil(ms / (1000 * 60 * 60 * 24));
+    }
+
+    function parsePromoEnds(v) {
+      // v: "20.01.2026" | "92 days" | false | null
+      // promo_ends === false oznacza: promocja NIE MA końca (obowiązuje cały okres)
+      if (v === false) return { kind: 'never' };
+      if (v === null || v === undefined || v === '') return { kind: 'none' };
+
+      if (typeof v === 'string') {
+        const s = v.trim();
+        const d = parseISODateMaybe(s);
+        if (d) return { kind: 'date', endDate: d };
+
+        const m = s.match(/^(\d+)\s*days?$/i) || s.match(/^(\d+)\s*dni$/i);
+        if (m) return { kind: 'days', days: Number(m[1]) };
+      }
+
+      return { kind: 'none' };
+    }
+
+    // --- Tiers: np. "promo_rate 5000-10000": 6.5 ---
+    function parseTiers(obj, prefix) {
+      const tiers = [];
+      for (const [k, v] of Object.entries(obj)) {
+        if (!k.startsWith(prefix)) continue;
+
+        const rate = Number(v);
+        if (!Number.isFinite(rate)) continue;
+
+        const suffix = k.slice(prefix.length).trim(); // "< 5000" | "5000-10000" | "> 400000"
+        let min = 0, max = Infinity;
+
+        let m;
+        if ((m = suffix.match(/^<\s*(\d+)\s*$/))) {
+          min = 0; max = Number(m[1]);
+        } else if ((m = suffix.match(/^>\s*(\d+)\s*$/))) {
+          min = Number(m[1]); max = Infinity;
+        } else if ((m = suffix.match(/^(\d+)\s*-\s*(\d+)\s*$/))) {
+          min = Number(m[1]); max = Number(m[2]);
+        } else {
+          continue;
+        }
+
+        tiers.push({ min, max, rate });
+      }
+
+      tiers.sort((a, b) => a.min - b.min);
+      return tiers;
+    }
+
+    function tierInterestGross(tiers, amount, days) {
+      const A = Math.max(0, Number(amount || 0));
+      const D = Math.max(0, Number(days || 0));
+      if (A <= 0 || D <= 0 || !tiers || tiers.length === 0) return 0;
+
+      let gross = 0;
+
+      for (const t of tiers) {
+        if (A <= t.min) continue;
+
+        const upper = (t.max === Infinity) ? A : Math.min(A, t.max);
+        const tierAmount = Math.max(0, upper - t.min);
+        if (tierAmount <= 0) continue;
+
+        gross += tierAmount * (t.rate / 100) * (D / 365);
+      }
+
+      return gross;
+    }
+
+    function avgAnnualRateFromTiers(tiers, amount, days) {
+      const A = Math.max(0, Number(amount || 0));
+      const D = Math.max(1, Number(days || 1));
+      if (A <= 0 || !tiers || tiers.length === 0) return 0;
+      const gross = tierInterestGross(tiers, A, D);
+      return (gross / A) * (365 / D) * 100;
+    }
+
+    // Zwraca „aktywne” progi do wyświetlania (promo jeśli jeszcze trwa), analogicznie jak sortowanie
+    function pickActiveTiers(offer) {
+      const today = new Date();
+      const today0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+      let tiers = offer.normalTiers || [];
+      if (!tiers.length && (offer.promoTiers || []).length) tiers = offer.promoTiers;
+
+      if (offer.promo?.kind === 'date') {
+        const remaining = Math.max(0, daysBetweenCeil(today0, offer.promo.endDate));
+        if (remaining > 0 && (offer.promoTiers || []).length) tiers = offer.promoTiers;
+      } else if (offer.promo?.kind === 'days') {
+        if (offer.promo.days > 0 && (offer.promoTiers || []).length) tiers = offer.promoTiers;
+      } else if (offer.promo?.kind === 'never') {
+        if ((offer.promoTiers || []).length) tiers = offer.promoTiers;
+      }
+      return tiers;
+    }
+
+    // Stawka „dla kwoty”: wybiera przedział, w którym leży kwota.
+    // Zasada granicy: jeśli kwota równa się granicy (np. 10000), wybieramy NIŻSZY przedział.
+    // Czyli przedziały traktujemy jako (min, max] (pierwszy: [0, max]).
+    function rateForAmountFromTiers(tiers, amount) {
+      const A = Math.max(0, Number(amount || 0));
+      if (A <= 0 || !tiers || tiers.length === 0) return 0;
+
+      for (const t of tiers) {
+        const inMax = A <= t.max;
+        const inMin = (t.min === 0) ? (A >= 0) : (A > t.min);
+        if (inMax && inMin) return t.rate;
+      }
+
+      // awaryjnie: jeśli coś nie pasuje, weź ostatni próg
+      return tiers[tiers.length - 1]?.rate ?? 0;
+    }
+
+    function getBestTierLabel(tiers) {
+      if (!tiers || tiers.length === 0) return 'brak danych';
+      let best = tiers[0];
+      for (const t of tiers) if (t.rate > best.rate) best = t;
+
+      const r = fmtPct(best.rate);
+      if (best.max === Infinity) return `${r} powyżej ${fmtInt(best.min)} zł`;
+      if (best.min === 0) return `${r} do ${fmtInt(best.max)} zł`;
+      return `${r} dla ${fmtInt(best.min)}–${fmtInt(best.max)} zł`;
+    }
+
+function getBestTierRangeLabel(tiers) {
+  // Jak getBestTierLabel, ale bez oprocentowania – tylko zakres/limit.
+  if (!tiers || tiers.length === 0) return 'brak danych';
+  let best = tiers[0];
+  for (const t of tiers) if (t.rate > best.rate) best = t;
+
+  if (best.max === Infinity) return `powyżej ${fmtInt(best.min)} zł`;
+  if (best.min === 0) return `do ${fmtInt(best.max)} zł`;
+  return `${fmtInt(best.min)}–${fmtInt(best.max)} zł`;
+}
+
+
+
+    function promoLabelFromEnds(promo) {
+      if (!promo || promo.kind === 'none') return '—';
+      if (promo.kind === 'days') return `${promo.days} dni`;
+      if (promo.kind === 'date') {
+        const d = promo.endDate;
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        return `do ${dd}.${mm}.${yyyy}`;
+      }
+      return '—';
+    }
+
+    // --- Normalizacja oferty do jednego formatu ---
+    function normalizeOffer(o) {
+      const promo = parsePromoEnds(o.promo_ends);
+      const promoTiers = parseTiers(o, 'promo_rate');
+      const normalTiers = parseTiers(o, 'normal_rate');
+
+      return {
+        raw: o,
+        bank: o.bank ?? '',
+        name: o.name ?? '',
+        url: o.url ?? '#',
+        notes: o.notes ?? '',
+        is_new_client: !!o.is_new_client,
+        is_new_funds: !!o.is_new_funds,
+        is_transactions_needed: !!o.is_transactions_needed,
+        capitalization: o.capitalization ?? null,
+
+        promo,
+        promoTiers,
+        normalTiers
+      };
+    }
+
+    function estimateInterest(offer, amount, daysHeld) {
+      const A = Math.max(0, Number(amount || 0));
+      const userDays = Math.max(1, Number(daysHeld || 0));
+
+      const today = new Date();
+      const today0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+      let promoDays = 0;
+      if (offer.promo?.kind === 'date') {
+        const remaining = Math.max(0, daysBetweenCeil(today0, offer.promo.endDate));
+        promoDays = Math.min(userDays, remaining);
+      } else if (offer.promo?.kind === 'days') {
+        promoDays = Math.min(userDays, Number(offer.promo.days || 0));
+      } else if (offer.promo?.kind === 'never') {
+        promoDays = userDays;
+      }
+
+      const normalDays = Math.max(0, userDays - promoDays);
+
+      // Fallbacki, gdyby brakowało progów
+      const promoTiers = (offer.promoTiers && offer.promoTiers.length) ? offer.promoTiers : offer.normalTiers;
+      const normalTiers = (offer.normalTiers && offer.normalTiers.length) ? offer.normalTiers : offer.promoTiers;
+
+      const grossPromo = promoDays > 0 ? tierInterestGross(promoTiers, A, promoDays) : 0;
+      const grossNormal = normalDays > 0 ? tierInterestGross(normalTiers, A, normalDays) : 0;
+
+      const gross = grossPromo + grossNormal;
+      const tax = gross * BELKA_TAX_RATE;
+      const net = gross - tax;
+
+      return { gross, tax, net, promoDays, normalDays, userDays };
+    }
+
+    function effectiveRateForSorting(offer, amount) {
+      const A = Math.max(0, Number(amount || 0));
+      if (A <= 0) return 0;
+
+      // Do sortowania: „co dziś jest najbardziej atrakcyjne” -> promo jeśli jeszcze trwa
+      const today = new Date();
+      const today0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+      let tiers = offer.normalTiers;
+      let days = 30; // stabilny horyzont
+
+      if (offer.promo?.kind === 'date') {
+        const remaining = Math.max(0, daysBetweenCeil(today0, offer.promo.endDate));
+        if (remaining > 0 && offer.promoTiers.length) { tiers = offer.promoTiers; days = Math.min(remaining, 30); }
+      } else if (offer.promo?.kind === 'days') {
+        if (offer.promo.days > 0 && offer.promoTiers.length) { tiers = offer.promoTiers; days = Math.min(offer.promo.days, 30); }
+      } else if (offer.promo?.kind === 'never') {
+        if (offer.promoTiers.length) { tiers = offer.promoTiers; days = 30; }
+      } else {
+        if (!tiers.length && offer.promoTiers.length) tiers = offer.promoTiers;
+      }
+
+      return avgAnnualRateFromTiers(tiers, A, days);
+    }
+
+    function badge(label) {
+      return `<span class="text-xs px-2 py-1 rounded-full bg-slate-900 text-white">${label}</span>`;
+    }
+
+    function badgeSoft(label) {
+      return `<span class="text-xs px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">${label}</span>`;
+    }
+
+    let offers = [];
+
+    async function loadOffers() {
+      const res = await fetch('./offers.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Nie mogę wczytać offers.json');
+
+      const txt = await res.text();
+
+      // Najpierw normalnie. Jak nie wyjdzie, naprawiamy brakujące przecinki między obiektami.
+      let raw;
+      try {
+        raw = JSON.parse(txt);
+      } catch (e) {
+        const repaired = txt
+          .replace(/}\s*\{/g, '},\n{')
+          .replace(/,\s*]/g, '\n]');
+        raw = JSON.parse(repaired);
+      }
+
+      offers = (raw || []).map(normalizeOffer);
+    }
+
+    function applyFilters(list) {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const notOnlyNewClient = document.getElementById('filterNewClient').checked;
+      const noNewFunds = document.getElementById('filterNewFunds').checked;
+      const noTxn = document.getElementById('filterNeedsROR').checked; // id zostawiamy
+
+      return list.filter(o => {
+        const hay = `${o.bank} ${o.name} ${o.notes ?? ''} ${promoLabelFromEnds(o.promo)} ${getBestTierLabel(o.promoTiers.length ? o.promoTiers : o.normalTiers)}`.toLowerCase();
+        if (q && !hay.includes(q)) return false;
+
+        if (notOnlyNewClient && o.is_new_client) return false;
+        if (noNewFunds && o.is_new_funds) return false;
+        if (noTxn && o.is_transactions_needed) return false;
+
+        return true;
+      });
+    }
+
+    function getMaxTierEdge(offer) {
+      const tiers = (offer.promoTiers && offer.promoTiers.length) ? offer.promoTiers : offer.normalTiers;
+      if (!tiers || tiers.length === 0) return 0;
+      let m = 0;
+      for (const t of tiers) {
+        if (t.max === Infinity) return Number.MAX_SAFE_INTEGER;
+        m = Math.max(m, t.max);
+      }
+      return m;
+    }
+
+    function applySort(list) {
+      const mode = document.getElementById('sortSelect').value;
+      const amount = Number(document.getElementById('amountInput').value || 0);
+      const daysHeld = Number(document.getElementById('daysInput').value || 365);
+
+      const copy = [...list];
+      copy.sort((a, b) => {
+        if (mode === 'rate_desc') return effectiveRateForSorting(b, amount) - effectiveRateForSorting(a, amount);
+        if (mode === 'interest_desc') return estimateInterest(b, amount, daysHeld).net - estimateInterest(a, amount, daysHeld).net;
+        if (mode === 'cap_desc') return getMaxTierEdge(b) - getMaxTierEdge(a);
+        if (mode === 'name_asc') return `${a.bank} ${a.name}`.localeCompare(`${b.bank} ${b.name}`, 'pl');
+        return 0;
+      });
+      return copy;
+    }
+
+    function render() {
+      const amount = Number(document.getElementById('amountInput').value || 0);
+      const daysHeld = Number(document.getElementById('daysInput').value || 365);
+
+      let list = applyFilters(offers);
+      list = applySort(list);
+
+      document.getElementById('meta').textContent = `Widzę ${list.length} ofert(y) z ${offers.length}.`;
+
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+
+      const tpl = document.getElementById('cardTpl');
+
+      for (let idx = 0; idx < list.length; idx++) {
+        const o = list[idx];
+        const rank = idx + 1;
+        const node = tpl.content.cloneNode(true);
+
+        const article = node.querySelector('article');
+        if (rank === 1) article.classList.add('ring-2','ring-amber-400','!bg-amber-50','!border-amber-200');
+        else if (rank === 2) article.classList.add('ring-2','ring-slate-400','!bg-slate-50','!border-slate-200');
+        else if (rank === 3) article.classList.add('ring-2','ring-orange-400','!bg-orange-50','!border-orange-200');
+
+        node.querySelector('[data-name]').textContent = `${rank}. ${o.name}`;
+        node.querySelector('[data-bank]').textContent = o.bank;
+
+        const displayTiers = pickActiveTiers(o);
+        const r = rateForAmountFromTiers(displayTiers, amount);
+        node.querySelector('[data-rate]').textContent = amount > 0 ? fmtPct(r) : '—';
+
+        const tiersMain = (o.promoTiers && o.promoTiers.length) ? o.promoTiers : o.normalTiers;        node.querySelector('[data-period]').textContent = promoLabelFromEnds(o.promo);
+
+        const badges = [];
+        if (o.is_new_client) badges.push(badge('Nowy klient'));
+        if (o.is_new_funds) badges.push(badge('Nowe środki'));
+        if (o.is_transactions_needed) badges.push(badgeSoft('Wymaga transakcji'));
+        node.querySelector('[data-badges]').innerHTML = badges.join('');
+
+        const out = estimateInterest(o, amount, daysHeld);
+        node.querySelector('[data-interest]').textContent = amount > 0 ? fmtPLN(out.net) : '—';
+        const noteBits = [];
+        if (o.promo?.kind === 'never') {
+          // promo_ends === false -> liczymy po promo, ale w opisie pokazujemy „normal”, jak chciałeś.
+          noteBits.push(`normal: ${Math.round(out.userDays)} dni`);
+        } else {
+          if (out.promoDays > 0) noteBits.push(`promo: ${Math.round(out.promoDays)} dni`);
+          if (out.normalDays > 0) noteBits.push(`normal: ${Math.round(out.normalDays)} dni`);
+        }
+
+        node.querySelector('[data-interestNote]').textContent =
+          amount > 0
+            ? `Netto za ${Math.round(out.userDays)} dni (${noteBits.join(', ')}). Brutto: ${fmtPLN(out.gross)}, podatek 19%: ${fmtPLN(out.tax)}.`
+            : '';
+
+        node.querySelector('[data-notes]').textContent = o.notes ?? '';
+
+        const a = node.querySelector('[data-link]');
+        a.href = o.url;
+
+        node.querySelector('[data-updated]').textContent = '';
+
+        grid.appendChild(node);
+      }
+    }
+
+    function wire() {
+      const ids = ['amountInput','daysInput','searchInput','sortSelect','filterNewClient','filterNewFunds','filterNeedsROR'];
+      ids.forEach(id => document.getElementById(id).addEventListener('input', render));
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('sortSelect').value = 'rate_desc';
+        document.getElementById('filterNewClient').checked = false;
+        document.getElementById('filterNewFunds').checked = false;
+        document.getElementById('filterNeedsROR').checked = false;
+        document.getElementById('daysInput').value = '365';
+        render();
+      });
+    }
+
+    (async function init() {
+      try {
+        await loadOffers();
+        wire();
+        render();
+      } catch (e) {
+        document.getElementById('meta').textContent =
+          'Błąd: nie udało się wczytać offers.json (sprawdź, czy pliki są w tym samym folderze i czy JSON jest poprawny).';
+        console.error(e);
+      }
+    })();
+  </script>
+
+</body>
+</html>
